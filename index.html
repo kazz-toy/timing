@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Drum Timing Judge v1</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #151b23;
+    --panel2: #1c2430;
+    --text: #eef4ff;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --good: #22c55e;
+    --warn: #facc15;
+    --bad: #fb7185;
+    --line: #334155;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  .app {
+    min-height: 100vh;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    grid-template-rows: auto 1fr auto;
+    gap: 12px;
+  }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel), #101722);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+  }
+
+  .top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  button {
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #06111c;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  button.stop {
+    background: var(--bad);
+    color: #fff;
+  }
+
+  button.secondary {
+    background: #263244;
+    color: var(--text);
+  }
+
+  label {
+    font-size: 12px;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 5px;
+  }
+
+  input[type="number"], input[type="range"] {
+    width: 100%;
+  }
+
+  input[type="number"] {
+    background: #0f1722;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 16px;
+  }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .judgePanel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    min-height: 300px;
+  }
+
+  .beatDot {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: #263244;
+    border: 4px solid #475569;
+    transition: transform 0.04s linear, background 0.04s linear, border 0.04s linear;
+  }
+
+  .beatDot.active {
+    transform: scale(1.18);
+    background: var(--accent);
+    border-color: #e0f2fe;
+  }
+
+  .mainMs {
+    font-size: 64px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .judgeText {
+    font-size: 28px;
+    font-weight: 900;
+  }
+
+  .hint {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .barWrap {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .timingBar {
+    position: relative;
+    height: 46px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #1e293b, #334155, #1e293b);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+
+  .centerLine {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: white;
+    opacity: 0.9;
+  }
+
+  .marker {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 36px;
+    height: 36px;
+    margin-left: -18px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid white;
+    transition: left 0.05s ease-out, background 0.05s ease-out;
+  }
+
+  .barLabels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  .stat {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .stat .num {
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .stat .cap {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sectionTitle {
+    font-size: 15px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+
+  .meter {
+    width: 100%;
+    height: 16px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #0f1722;
+    border: 1px solid var(--line);
+  }
+
+  .meterFill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+  }
+
+  .detectedType {
+    font-size: 28px;
+    font-weight: 900;
+    text-align: center;
+    padding: 12px;
+    background: var(--panel2);
+    border-radius: 16px;
+    border: 1px solid var(--line);
+  }
+
+  .history {
+    grid-column: 1 / -1;
+    max-height: 170px;
+    overflow: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    padding: 7px 8px;
+    border-bottom: 1px solid #273244;
+    text-align: center;
+  }
+
+  th {
+    color: var(--muted);
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+  }
+
+  .smallNote {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 720px) {
+    .app {
+      grid-template-columns: 1fr;
+    }
+    .top {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .controls {
+      justify-content: stretch;
+    }
+    button { flex: 1; }
+    .mainMs { font-size: 52px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card top">
+    <div>
+      <div class="title">Drum Timing Judge v1</div>
+      <div class="subtitle">4分クリック / iPhone本体スピーカー / マイク入力 / 1クリック1打判定</div>
+    </div>
+    <div class="controls">
+      <button id="startBtn">Start</button>
+      <button id="stopBtn" class="stop">Stop</button>
+      <button id="resetBtn" class="secondary">Reset</button>
+    </div>
+  </div>
+
+  <div class="card judgePanel">
+    <div id="beatDot" class="beatDot"></div>
+    <div id="judgeText" class="judgeText">READY</div>
+    <div id="mainMs" class="mainMs">0 ms</div>
+
+    <div class="barWrap">
+      <div class="timingBar">
+        <div class="centerLine"></div>
+        <div id="marker" class="marker"></div>
+      </div>
+      <div class="barLabels"><span>EARLY</span><span>JUST</span><span>LATE</span></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div id="countStat" class="num">0</div><div class="cap">HITS</div></div>
+      <div class="stat"><div id="avgStat" class="num">0</div><div class="cap">AVG ms</div></div>
+      <div class="stat"><div id="sdStat" class="num">0</div><div class="cap">STABILITY</div></div>
+      <div class="stat"><div id="justStat" class="num">0%</div><div class="cap">±10ms</div></div>
+    </div>
+  </div>
+
+  <div class="card settings">
+    <div>
+      <div class="sectionTitle">Settings</div>
+      <div class="grid2">
+        <div>
+          <label for="bpmInput">BPM</label>
+          <input id="bpmInput" type="number" min="30" max="260" value="80" />
+        </div>
+        <div>
+          <label for="latencyInput">補正 ms（＋で打音を遅く補正）</label>
+          <input id="latencyInput" type="number" min="-300" max="300" value="0" />
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <label for="thresholdRange">マイク感度: <span id="thresholdLabel">0.12</span></label>
+      <input id="thresholdRange" type="range" min="0.02" max="0.6" value="0.12" step="0.01" />
+      <div class="meter"><div id="levelFill" class="meterFill"></div></div>
+    </div>
+
+    <div>
+      <div class="sectionTitle">Detected Drum</div>
+      <div id="detectedType" class="detectedType">---</div>
+      <div class="smallNote">
+        簡易分類：低域が強い音をBD、高域成分が強い短い音をHH、中域〜広帯域の強い音をSNとして推定します。実機・部屋・距離で変わるため、まず感度と補正msを調整してください。
+      </div>
+    </div>
+
+    <div>
+      <div class="sectionTitle">Judge Range</div>
+      <div class="smallNote">
+        PERFECT: ±5ms / GREAT: ±10ms / GOOD: ±20ms / EARLY・LATE: それ以上<br>
+        本体スピーカーをマイクが拾うため、クリック音を叩いた音と誤認識しないよう、端末から少し離して打音を大きめに入れてください。
+      </div>
+    </div>
+  </div>
+
+  <div class="card history">
+    <table>
+      <thead>
+        <tr><th>#</th><th>判定</th><th>ズレ</th><th>早/遅</th><th>推定音</th><th>音量</th></tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(() => {
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const bpmInput = document.getElementById('bpmInput');
+  const latencyInput = document.getElementById('latencyInput');
+  const thresholdRange = document.getElementById('thresholdRange');
+  const thresholdLabel = document.getElementById('thresholdLabel');
+  const beatDot = document.getElementById('beatDot');
+  const judgeText = document.getElementById('judgeText');
+  const mainMs = document.getElementById('mainMs');
+  const marker = document.getElementById('marker');
+  const detectedType = document.getElementById('detectedType');
+  const levelFill = document.getElementById('levelFill');
+  const historyBody = document.getElementById('historyBody');
+  const countStat = document.getElementById('countStat');
+  const avgStat = document.getElementById('avgStat');
+  const sdStat = document.getElementById('sdStat');
+  const justStat = document.getElementById('justStat');
+
+  let audioCtx = null;
+  let analyser = null;
+  let micStream = null;
+  let micSource = null;
+  let rafId = null;
+  let clickTimer = null;
+  let running = false;
+  let beatIndex = 0;
+  let nextBeatTime = 0;
+  let lastHitTime = -999;
+  let waitingForHit = false;
+  let hitLockUntil = 0;
+  let results = [];
+  let lastClickTime = 0;
+
+  const timeDataSize = 2048;
+  let timeData = new Float32Array(timeDataSize);
+  let freqData = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    }
+    return audioCtx.resume();
+  }
+
+  async function setupMic() {
+    await ensureAudio();
+    if (micStream) return;
+
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      }
+    });
+
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.12;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+
+    micSource = audioCtx.createMediaStreamSource(micStream);
+    micSource.connect(analyser);
+  }
+
+  function playClick(time) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1200, time);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(0.45, time + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(time);
+    osc.stop(time + 0.055);
+  }
+
+  function scheduleClicks() {
+    const bpm = clamp(parseFloat(bpmInput.value) || 80, 30, 260);
+    const interval = 60 / bpm;
+    const lookahead = 0.12;
+
+    while (nextBeatTime < audioCtx.currentTime + lookahead) {
+      playClick(nextBeatTime);
+      lastClickTime = nextBeatTime;
+      waitingForHit = true;
+      beatIndex++;
+      flashBeat();
+      nextBeatTime += interval;
+    }
+  }
+
+  function startScheduler() {
+    clearInterval(clickTimer);
+    nextBeatTime = audioCtx.currentTime + 0.25;
+    clickTimer = setInterval(scheduleClicks, 25);
+  }
+
+  function flashBeat() {
+    beatDot.classList.add('active');
+    setTimeout(() => beatDot.classList.remove('active'), 70);
+  }
+
+  function classifyDrum(freq) {
+    const nyquist = audioCtx.sampleRate / 2;
+    const hzPerBin = nyquist / freq.length;
+
+    let low = 0, mid = 0, high = 0;
+    for (let i = 0; i < freq.length; i++) {
+      const hz = i * hzPerBin;
+      const v = freq[i];
+      if (hz >= 40 && hz < 180) low += v;
+      else if (hz >= 180 && hz < 1800) mid += v;
+      else if (hz >= 1800 && hz < 9000) high += v;
+    }
+
+    const total = low + mid + high + 1;
+    const lowRatio = low / total;
+    const highRatio = high / total;
+
+    if (lowRatio > 0.42) return 'BD';
+    if (highRatio > 0.50) return 'HH';
+    return 'SN';
+  }
+
+  function detectLoop() {
+    if (!running || !analyser) return;
+
+    analyser.getFloatTimeDomainData(timeData);
+    analyser.getByteFrequencyData(freqData);
+
+    let peak = 0;
+    for (let i = 0; i < timeData.length; i++) {
+      const abs = Math.abs(timeData[i]);
+      if (abs > peak) peak = abs;
+    }
+
+    const threshold = parseFloat(thresholdRange.value);
+    thresholdLabel.textContent = threshold.toFixed(2);
+    levelFill.style.width = `${Math.min(100, peak / threshold * 100)}%`;
+
+    const now = audioCtx.currentTime;
+
+    // The lock prevents one drum hit from being counted multiple times.
+    if (peak >= threshold && now > hitLockUntil) {
+      const drum = classifyDrum(freqData);
+      const correctedHitTime = now - ((parseFloat(latencyInput.value) || 0) / 1000);
+      judgeHit(correctedHitTime, peak, drum);
+      hitLockUntil = now + 0.12;
+      lastHitTime = now;
+    }
+
+    rafId = requestAnimationFrame(detectLoop);
+  }
+
+  function judgeHit(hitTime, peak, drum) {
+    const bpm = clamp(parseFloat(bpmInput.value) || 80, 30, 260);
+    const interval = 60 / bpm;
+
+    // Find nearest quarter-note grid around the latest click schedule.
+    const nearestBeat = Math.round((hitTime - lastClickTime) / interval);
+    const targetTime = lastClickTime + nearestBeat * interval;
+    const diffMs = (hitTime - targetTime) * 1000;
+
+    // Ignore accidental detection too far from a beat.
+    if (Math.abs(diffMs) > interval * 500) return;
+
+    const abs = Math.abs(diffMs);
+    let grade = '';
+    if (abs <= 5) grade = 'PERFECT';
+    else if (abs <= 10) grade = 'GREAT';
+    else if (abs <= 20) grade = 'GOOD';
+    else grade = diffMs < 0 ? 'EARLY' : 'LATE';
+
+    const earlyLate = diffMs < -0.5 ? '早い' : diffMs > 0.5 ? '遅い' : '中央';
+    updateMainDisplay(diffMs, grade, drum);
+
+    results.unshift({
+      index: results.length + 1,
+      diffMs,
+      grade,
+      earlyLate,
+      drum,
+      peak
+    });
+    if (results.length > 80) results.pop();
+    renderHistory();
+    renderStats();
+  }
+
+  function updateMainDisplay(diffMs, grade, drum) {
+    const rounded = Math.round(diffMs);
+    judgeText.textContent = grade;
+    mainMs.textContent = `${rounded > 0 ? '+' : ''}${rounded} ms`;
+    detectedType.textContent = drum;
+
+    const maxDisplay = 80;
+    const pos = clamp(50 + (diffMs / maxDisplay) * 50, 2, 98);
+    marker.style.left = `${pos}%`;
+
+    let color = 'var(--accent)';
+    if (grade === 'PERFECT') color = 'var(--good)';
+    else if (grade === 'GREAT') color = 'var(--accent)';
+    else if (grade === 'GOOD') color = 'var(--warn)';
+    else color = 'var(--bad)';
+    marker.style.background = color;
+    judgeText.style.color = color;
+  }
+
+  function renderHistory() {
+    historyBody.innerHTML = results.slice(0, 30).map(r => {
+      const sign = r.diffMs > 0 ? '+' : '';
+      return `<tr>
+        <td>${r.index}</td>
+        <td>${r.grade}</td>
+        <td>${sign}${Math.round(r.diffMs)} ms</td>
+        <td>${r.earlyLate}</td>
+        <td>${r.drum}</td>
+        <td>${r.peak.toFixed(2)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderStats() {
+    const n = results.length;
+    countStat.textContent = n;
+    if (!n) {
+      avgStat.textContent = '0';
+      sdStat.textContent = '0';
+      justStat.textContent = '0%';
+      return;
+    }
+
+    const diffs = results.map(r => r.diffMs);
+    const avg = diffs.reduce((a, b) => a + b, 0) / n;
+    const variance = diffs.reduce((a, b) => a + Math.pow(b - avg, 2), 0) / n;
+    const sd = Math.sqrt(variance);
+    const just10 = results.filter(r => Math.abs(r.diffMs) <= 10).length / n * 100;
+
+    avgStat.textContent = Math.round(avg);
+    sdStat.textContent = Math.round(sd);
+    justStat.textContent = `${Math.round(just10)}%`;
+  }
+
+  function resetAll() {
+    results = [];
+    beatIndex = 0;
+    judgeText.textContent = 'READY';
+    judgeText.style.color = 'var(--text)';
+    mainMs.textContent = '0 ms';
+    detectedType.textContent = '---';
+    marker.style.left = '50%';
+    marker.style.background = 'var(--accent)';
+    renderHistory();
+    renderStats();
+  }
+
+  async function start() {
+    try {
+      await setupMic();
+      running = true;
+      resetAll();
+      startScheduler();
+      cancelAnimationFrame(rafId);
+      detectLoop();
+      judgeText.textContent = 'LISTENING';
+    } catch (err) {
+      alert('マイクの使用を許可してください。Safariの場合はアドレスバー左の設定からマイク許可を確認してください。\n\n' + err.message);
+    }
+  }
+
+  function stop() {
+    running = false;
+    clearInterval(clickTimer);
+    cancelAnimationFrame(rafId);
+    if (micStream) {
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null;
+      micSource = null;
+      analyser = null;
+    }
+    judgeText.textContent = 'STOPPED';
+    beatDot.classList.remove('active');
+  }
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  startBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
+  resetBtn.addEventListener('click', resetAll);
+  thresholdRange.addEventListener('input', () => {
+    thresholdLabel.textContent = parseFloat(thresholdRange.value).toFixed(2);
+  });
+})();
+</script>
+</body>
+</html>
